@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swiss Security Budget - Interactive Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --primary: #da291c; /* Swiss Red */
+            --text: #1d1d1f;
+            --subtext: #86868b;
+            --card-bg: #f5f5f7;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            padding: 2rem;
+        }
+
+        /* Fixed Title at the top left */
+        .header {
+            width: 100%;
+            max-width: 1100px;
+            margin-bottom: 2rem;
+            text-align: left;
+        }
+
+        h1 { font-size: 2.2rem; font-weight: 700; letter-spacing: -0.5px; }
+        .subtitle { color: var(--subtext); font-size: 1rem; margin-top: 4px; }
+
+        .dashboard {
+            width: 100%;
+            max-width: 1100px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            align-items: center;
+        }
+
+        /* Smaller Chart Container */
+        .viz-container {
+            position: relative;
+            height: 380px; /* Reduced height to make the circle smaller */
+            width: 380px;  /* Fixed width to keep it perfectly circular */
+            margin: 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            z-index: 5;
+        }
+
+        /* Label inside the hole */
+        .center-label {
+            position: absolute;
+            text-align: center;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .center-value { font-size: 2.5rem; font-weight: 800; display: block; line-height: 1; }
+        .center-unit { font-size: 0.8rem; color: var(--subtext); text-transform: uppercase; letter-spacing: 1px; margin-top: 5px; }
+
+        /* Information Card */
+        .info-panel {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 24px;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            transition: all 0.4s ease;
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+
+        .info-title { 
+            font-size: 1.6rem; 
+            font-weight: 700; 
+            margin-bottom: 1rem; 
+            color: var(--primary);
+        }
+
+        .info-body { 
+            font-size: 1.05rem; 
+            line-height: 1.5; 
+            color: #424245; 
+        }
+
+        .footer {
+            width: 100%;
+            max-width: 1100px;
+            margin-top: 3rem;
+            font-size: 0.75rem;
+            color: var(--subtext);
+            text-align: left;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .dashboard, .header { animation: fadeInUp 0.8s ease-out; }
+
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Security Budget</h1>
+    <p class="subtitle">Swiss Federal Spending Allocation 2025 (in Billion CHF)</p>
+</div>
+
+<div class="dashboard">
+    <div class="viz-container">
+        <canvas id="securityChart"></canvas>
+        <div class="center-label">
+            <span class="center-value" id="mainVal">9.2</span>
+            <span class="center-unit" id="mainLabel">Total B_CHF</span>
+        </div>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+        <h2 class="info-title" id="infoTitle">Global Security</h2>
+        <p class="info-body" id="infoBody">Explore Switzerland's 2025 safety investments. Hover over the chart segments to see detailed funding descriptions for each sector.</p>
+    </div>
+</div>
+
+<div class="footer">
+    Source: Federal Finance Administration (FFA) | Official Swiss Budget Data 2025
+</div>
+
+<script>
+    const budgetData = [
+        { 
+            label: 'Military', 
+            val: 6.10, 
+            color: '#da291c', 
+            desc: 'Modernization of the Swiss Armed Forces. Key focus on Air Force upgrades and ground defense systems.' 
+        },
+        { 
+            label: 'Police', 
+            val: 1.10, 
+            color: '#1d1d1f', 
+            desc: 'Federal police (Fedpol) funding for counter-terrorism, organized crime investigations, and public order.' 
+        },
+        { 
+            label: 'Borders', 
+            val: 0.95, 
+            color: '#424245', 
+            desc: 'Customs and Border Security (BAZG) operations to manage international trade flows and migration.' 
+        },
+        { 
+            label: 'Civil Prot.', 
+            val: 0.60, 
+            color: '#86868b', 
+            desc: 'Investment in national emergency services, disaster relief, and civil defense infrastructure.' 
+        },
+        { 
+            label: 'Cyber', 
+            val: 0.45, 
+            color: '#d2d2d7', 
+            desc: 'Growing sector dedicated to Cyber Intelligence and the National Cyber Security Centre (NCSC).' 
+        }
+    ];
+
+    const ctx = document.getElementById('securityChart').getContext('2d');
+    
+    const chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: budgetData.map(d => d.label),
+            datasets: [{
+                data: budgetData.map(d => d.val),
+                backgroundColor: budgetData.map(d => d.color),
+                hoverOffset: 25,
+                borderWidth: 0,
+                cutout: '78%' // Thinner ring for a more modern look
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: {
+                padding: 20 // Extra space inside canvas
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: { enabled: false }
+            },
+            onHover: (event, chartElement) => {
+                const mainVal = document.getElementById('mainVal');
+                const mainLabel = document.getElementById('mainLabel');
+                const infoTitle = document.getElementById('infoTitle');
+                const infoBody = document.getElementById('infoBody');
+                const infoPanel = document.getElementById('infoPanel');
+
+                if (chartElement.length > 0) {
+                    const index = chartElement[0].index;
+                    const data = budgetData[index];
+                    const percentage = ((data.val / 9.2) * 100).toFixed(1);
+
+                    mainVal.innerText = data.val;
+                    mainVal.style.color = data.color;
+                    mainLabel.innerText = "Billion CHF";
+                    
+                    infoTitle.innerText = data.label;
+                    infoTitle.style.color = data.color;
+                    infoBody.innerText = data.desc + ` This constitutes ${percentage}% of the total security spending.`;
+                    infoPanel.style.background = "#ffffff";
+                    infoPanel.style.boxShadow = "0 15px 35px rgba(0,0,0,0.05)";
+                } else {
+                    mainVal.innerText = "9.2";
+                    mainVal.style.color = "#1d1d1f";
+                    mainLabel.innerText = "Total B_CHF";
+                    
+                    infoTitle.innerText = "Global Security";
+                    infoTitle.style.color = "#da291c";
+                    infoBody.innerText = "Explore Switzerland's 2025 safety investments. Hover over the chart segments to see detailed funding descriptions for each sector.";
+                    infoPanel.style.background = "#f5f5f7";
+                    infoPanel.style.boxShadow = "none";
+                }
+            },
+            animation: {
+                animateRotate: true,
+                animateScale: true,
+                duration: 1200,
+                easing: 'easeOutQuart'
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
